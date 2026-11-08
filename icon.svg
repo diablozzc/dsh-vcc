@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#0b0e14"/>
+  <path d="M10 22h20l4 6 4-6h16" stroke="#4cc2ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M10 32h16l4 8 4-8h20" stroke="#7ee0a3" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <text x="32" y="56" text-anchor="middle" font-family="'Segoe UI',sans-serif" font-size="16" font-weight="bold" fill="#e6e9f0">VCC</text>
+</svg>

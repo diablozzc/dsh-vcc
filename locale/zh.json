@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-vcc",
+    "description": "DeepSeek Harness 无 LLM 调用的算法化会话压缩：结构化保真摘要 + 召回，不调用模型。"
+  }
+}

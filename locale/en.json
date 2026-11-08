@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-vcc",
+    "description": "Algorithmic, LLM-free session compaction for DeepSeek Harness. Structured, transcript-preserving summaries with recall — no LLM calls."
+  }
+}
