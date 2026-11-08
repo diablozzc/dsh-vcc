@@ -75,7 +75,7 @@ describe('buildSummary', () => {
     assert.match(summary.text, /\[user\]\nfix the login bug/);
     assert.match(summary.text, /\[assistant\]\nLooking at the auth module\. \(#2\)\n\* read "src\/auth\.ts" \(#2\)/);
     assert.match(summary.text, /\[user\]\nnow run the tests/);
-    assert.deepEqual(summary.sections, ['Early Session Requests', 'Brief transcript']);
+    assert.deepEqual(summary.sections, ['Early Session Requests', 'Files And Changes', 'Brief transcript']);
   });
 
   it('compresses a tool call to one line and hides its result body', () => {
