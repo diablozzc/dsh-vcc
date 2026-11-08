@@ -30,5 +30,5 @@ _Avoid_: version pin
 
 ## Rules (in force)
 
-- **Dual evidence encoding.** Every Summary carries both a persisted details block (`details.piVcc`) for machines and `#NNN`-style line references in its prose for the model.
+- **Dual evidence encoding.** Every Summary carries both a persisted details block (`details.dshVcc`) for machines and `#NNN`-style line references in its prose for the model.
 - **Tracer-first migration.** Milestones are ordered zero-shell → tracer → expansion → consolidation before any market submission; keep mirror fixpoints at each consolidation step.

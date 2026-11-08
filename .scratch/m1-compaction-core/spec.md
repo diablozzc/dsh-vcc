@@ -1,7 +1,8 @@
 # dsh-vcc M1 规格说明
 
-> 状态：draft（待 confirm seams 后置为 ready-for-agent）
-> 领域词汇严格取自 [GLOSSARY.md](../../GLOSSARY.md)；架构受 [ADR-0001](../adr/0001-own-compaction-surface.md) 约束。
+Status: ready-for-agent
+
+> 领域词汇严格取自 [GLOSSARY.md](../../GLOSSARY.md)；架构受 [ADR-0001](../../docs/adr/0001-own-compaction-surface.md) 约束。
 
 ## Problem Statement
 
@@ -16,7 +17,7 @@
 
 在 DSH 里提供一个 Host 插件 `dsh-vcc`，把 Compaction 做成确定性算法：
 
-- 一条 `/pi-vcc` 命令立即执行 Compaction：把当前会话在 KeepTail 之前的内容替换为一个**六段式 Summary**，KeepTail 原文保留。`keep:N` 覆盖保留回合数，`[prompt]` 在压缩后回送给 agent。
+- 一条 `/dsh-vcc` 命令立即执行 Compaction：把当前会话在 KeepTail 之前的内容替换为一个**六段式 Summary**，KeepTail 原文保留。`keep:N` 覆盖保留回合数，`[prompt]` 在压缩后回送给 agent。
 - 摘要同时携带两套引用：正文里埋 `#NNN` 行号引用供模型阅读，持久化 `details` 块供机器与 UI 读取（双埋）。
 - 一个 `vcc_recall` 工具（+ 同名 `/vcc-recall` 命令）让 agent 和用户都能回到被压掉的历史：关键词检索、按 `#NNN` 区间读取、按单条引用展开全文、按"动过的文件"清单下钻。
 - 全部行为由一份插件 Config 控制，无网络、无模型调用、无新增依赖。
@@ -27,11 +28,11 @@
 
 ### 手动压缩
 
-1. 作为一个长时间写代码的用户，我想输入 `/pi-vcc` 立刻压缩当前会话，这样我在上下文快满时可以自己决定何时压、而不是被自动阈值打断。
-2. 作为一个用户，我想 `/pi-vcc` 默认只保留最后一个用户回合，这样我 "我刚让你做的事" 不会在压完之后从上下文里消失。
-3. 作为一个用户，我想 `/pi-vcc keep:3` 保留最后三个用户回合，这样我在多轮迭代同一个任务时，压完仍然能看见最近几次指令。
-4. 作为一个用户，我想 `/pi-vcc keep:0` 把全部内容都压进摘要、不留 KeepTail，这样我在开始一个全新的子任务时可以清空历史包袱。
-5. 作为一个用户，我想在 `keep:N` 后面再附加一句自然语言，例如 `/pi-vcc keep:2 接着把测试补完`，这样压缩完成后 agent 会直接继续干活而不用我再敲一遍。
+1. 作为一个长时间写代码的用户，我想输入 `/dsh-vcc` 立刻压缩当前会话，这样我在上下文快满时可以自己决定何时压、而不是被自动阈值打断。
+2. 作为一个用户，我想 `/dsh-vcc` 默认只保留最后一个用户回合，这样我 "我刚让你做的事" 不会在压完之后从上下文里消失。
+3. 作为一个用户，我想 `/dsh-vcc keep:3` 保留最后三个用户回合，这样我在多轮迭代同一个任务时，压完仍然能看见最近几次指令。
+4. 作为一个用户，我想 `/dsh-vcc keep:0` 把全部内容都压进摘要、不留 KeepTail，这样我在开始一个全新的子任务时可以清空历史包袱。
+5. 作为一个用户，我想在 `keep:N` 后面再附加一句自然语言，例如 `/dsh-vcc keep:2 接着把测试补完`，这样压缩完成后 agent 会直接继续干活而不用我再敲一遍。
 6. 作为一个用户，我想在会话太短时看到 "还没有可压缩的内容" 而不是一条空摘要，这样我不会误以为插件坏了。
 7. 作为一个用户，我想当 KeepTail 太小（例如默认 `keep:1` 的尾巴只有几百 token）时插件自动扩大保留回合数，这样压完之后我仍然有足够的近期上下文（smart-keep）。
 8. 作为一个用户，我想我显式写的 `keep:N` 永远不被 smart-keep 覆盖，这样我的明确意图优先级最高。
@@ -99,7 +100,7 @@
 
 - **摘要编译**：输入为分支条目序列 + 设置 + 上一次摘要；输出为 `{ summary, details, firstKeptEntryId, keptUserTurns, tokensBefore }`。纯函数，无 I/O。
 - **recall 编译**：输入为分支条目序列 + 会话全局引用索引 + 检索请求；输出为一段格式化文本 + 是否被截断 + 实际用了哪些参数。纯函数。
-- **命令**：`/pi-vcc` 解析 `keep:N` 与尾随提示语；`/vcc-recall` 解析 `key:value` 形式的作用域参数 + 剩余自由文本作为查询。
+- **命令**：`/dsh-vcc` 解析 `keep:N` 与尾随提示语；`/vcc-recall` 解析 `key:value` 形式的作用域参数 + 剩余自由文本作为查询。
 - **工具**：`vcc_recall` 的参数是 `query` / `range` / `expand` / `mode` / `scope` / `page` 的互斥组合；非法组合在输出正文里显式点名。
 - **Config**：`enabled`、`mode`、`keepTailTurns`、`trackedCommands`、`debug`。模式只允许三个枚举值。
 
@@ -126,7 +127,7 @@
 
 ## Out of Scope
 
-- **自动压缩接管**（`mode: auto` / `override` 的实际实现）：M2。M1 只做手动 `/pi-vcc`，不抢内置压缩的触发权。
+- **自动压缩接管**（`mode: auto` / `override` 的实际实现）：M2。M1 只做手动 `/dsh-vcc`，不抢内置压缩的触发权。
 - **压缩后自动继续**（`continueAfterThresholdCompaction` 与不可见自动续跑）：M2。
 - **Pi 独有的筛选配置**（`skipForProviders`、`skipCustomTypes`）：M2 视需要再评估，M1 不实现。
 - **版本守卫**（WorkflowGuard 那套"检测 Pi 版本再决定是否发续跑"）：DSH 语境下无对等物，不做。
@@ -137,4 +138,4 @@
 
 - 当前仓库状态：M0 空壳已装进 profile 并验证可启动；`apply()` 仍是空函数。本规格描述的是把核心真正填进去的那一步。
 - 若压缩后 DSH 的内置压缩仍会再跑一次，优先级问题要在实现阶段用实际会话确认；规格只要求"手动路径下产出的摘要与内置摘要不同源、可区分（`details.compactor` 标记）"。
-- Issue tracker 未配置（仓库没有 git 远程、没有 `.github`），本规格先以仓库内文档形式落盘；若要按流程发布到 issue tracker，需要先运行 `/setup-matt-pocock-skills` 提供 tracker 与 triage 词汇。
+- Issue tracker 采用本地 markdown 约定（见 [docs/agents/issue-tracker.md](../../docs/agents/issue-tracker.md)）；本规格即 `.scratch/m1-compaction-core/spec.md`，实现票落在 `.scratch/m1-compaction-core/issues/`。
