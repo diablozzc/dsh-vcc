@@ -4,11 +4,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Config 五项可读可覆盖，`mode` 只接受三个枚举值，非法值被拒绝并给出可读错误
-- [ ] `enabled: false` 时插件行为整体停用（命令仍存在但不执行压缩）
-- [ ] `trackedCommands` 按前缀匹配，只读 shell 调用，每个命令保留最近 10 次
-- [ ] `trackedCommands` 为空时 `[Tracked Commands]` 段不出现
-- [ ] `debug: true` 时写出过程细节 JSON（消息数、切点、段名、token 校准），路径在 profile 目录内，不写系统临时目录
-- [ ] `keepTailTurns` 作为 `keep` 的默认值生效，显式 `keep:N` 优先
+- [x] Config 五项可读可覆盖，`mode` 只接受三个枚举值，非法值被拒绝并给出可读错误
+- [x] `enabled: false` 时插件行为整体停用（命令仍存在但不执行压缩）
+- [x] `trackedCommands` 按前缀匹配，只读 shell 调用，每个命令保留最近 10 次
+- [x] `trackedCommands` 为空时 `[Tracked Commands]` 段不出现
+- [x] `debug: true` 时写出过程细节 JSON（消息数、切点、段名、token 校准），路径在 profile 目录内，不写系统临时目录
+- [x] `keepTailTurns` 作为 `keep` 的默认值生效，显式 `keep:N` 优先

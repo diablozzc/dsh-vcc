@@ -1,7 +1,7 @@
 # dsh-vcc
 
 Algorithmic, LLM-free session compaction for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
-Ported from [pi-vcc](https://github.com/sting8k/pi-vcc) (MIT): pure extraction + formatting, no LLM calls.
+Ported from [pi-vcc](https://github.com/sting8k/pi-vcc) (MIT): pure extraction + formatting, **no LLM calls**.
 
 ## Install
 
@@ -9,25 +9,68 @@ Ported from [pi-vcc](https://github.com/sting8k/pi-vcc) (MIT): pure extraction +
 dsh plugin --profile web add dsh-vcc
 ```
 
-Or install from a local directory (this repo):
+Or from a local directory with `plugin_manager` `install_bundle` on this folder.
 
-```bash
-# via plugin_manager install_bundle <absolute path to this directory>
+## What it does
+
+`/dsh-vcc` replaces everything before the KeepTail with one structured **Summary** and keeps the tail verbatim. Because the summary is compiled by extraction rather than generated, the same session always produces the same summary, at no token cost.
+
+```
+[Early Session Requests]   the session's first 3 user messages
+[Files And Changes]        files read / created / modified, cropped to a common root
+[Commits]                  this session's commits (hash: subject)
+[Tracked Commands]         recent runs of the commands you asked it to remember
+[User Messages]            the newest 15 later user messages
+--- (Brief transcript)     the conversation in order, one line per item, every
+                           tool call shortened to one line with a (#N) reference
+[dsh-vcc v1] …             attribution + KeepTail/token facts
 ```
 
-## Usage (M0 shell — core in M1)
+Empty sections never appear. A second compaction **merges** into the first rather than replacing it, and `[Early Session Requests]` always stays the original.
 
-- `/dsh-vcc` — compact now, keeping the last user turn. With `keep:N` keep the last N user turns and send the optional prompt to the agent afterwards.
-- `/vcc-recall` — search compacted history from the chat UI.
-- `vcc_recall` tool — the agent calls this to search compacted history (`query`, `range`, `expand`, `mode: "touched"`, `scope: "all"`).
+## Commands and tool
+
+| | |
+|---|---|
+| `/dsh-vcc` | Compact now, keeping the last user turn |
+| `/dsh-vcc keep:3` | Keep the last three user turns |
+| `/dsh-vcc keep:0` | Compact everything |
+| `/dsh-vcc keep:2 接着把测试补完` | Compact, then send that prompt to the agent |
+| `/vcc-recall <query>` | Search history a Compaction removed |
+| `vcc_recall` (tool) | The same search, for the model |
+
+`vcc_recall` answers by the `#N` references the summary prints:
+
+- `{ query: "auth token" }` — multi-word OR match, ranked, regex accepted with a keyword fallback
+- `{ range: [1250, 1290] }` — entries in order, 20 per page
+- `{ expand: [1253] }` — one entry's full text
+- `{ mode: "touched" }` — the files this session worked on, with their references
+- `{ query: "#1253:auth.ts" }` — that entry's content for one file
+- `{ scope: "all" }` — also read edited or retried branches (default reads the visible conversation)
+
+## Config
+
+| key | default | meaning |
+|---|---|---|
+| `enabled` | `true` | master switch |
+| `mode` | `"manual"` | `manual` only in M1; `auto`/`override` are M2 |
+| `keepTailTurns` | `1` | KeepTail when the invocation omits `keep:N` |
+| `trackedCommands` | `[]` | command prefixes whose recent runs survive a Compaction |
+| `debug` | `false` | write `dsh-vcc-debug.json` into the profile directory |
+
+A bad value fails the plugin at load time instead of running half-configured.
 
 ## Design
 
-See [GLOSSARY.md](GLOSSARY.md) and [docs/adr/](./docs/adr/).
+- [GLOSSARY.md](GLOSSARY.md) — Compaction, Summary, Recall, KeepTail, TrackedCommand.
+- [ADR-0001](docs/adr/0001-own-compaction-surface.md) — own DSH's compaction surface instead of porting Pi's hooks.
+- [ADR-0002](docs/adr/0002-surface-replace-write-path.md) — land Summaries through `session.append` with `surfaceOp: replace`; never call `ctx.compaction`, so no LLM summariser ever runs.
 
-- **Compaction**: replaces earlier session content with a six-section Summary, keeps KeepTail verbatim.
-- **Dual evidence encoding**: every Summary carries a `details.dshVcc` block for machines plus `#NNN` prose references for the model.
-- **Own the compaction surface**: Mode A ships a Host-side service driving `compaction.compactNow`; the pi hooks map onto DSH's `context` / `system-prompt/assemble` listeners (ADR-0001).
+Tests: `node --test` (no test framework dependency).
+
+## Status
+
+M1 complete: manual compaction with all six sections, KeepTail sizing, cross-compaction merge, global `#N` references, and the recall surface. M2 covers automatic compaction takeover, the Web UI panel, and the plugin-market listing.
 
 ## License
 
