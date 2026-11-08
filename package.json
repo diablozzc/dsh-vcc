@@ -38,6 +38,9 @@
     "node": ">=20",
     "dsh": "^0.2.2-rc.1"
   },
+  "scripts": {
+    "test": "node --test"
+  },
   "peerDependencies": {
     "@deepseek-ai/cordis": "4.1.0"
   }
