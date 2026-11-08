@@ -154,11 +154,13 @@ describe('Tracked Commands', () => {
 describe('plugin registration and Config', () => {
   const recordingCtx = () => {
     const registered = [];
+    const registeredTools = [];
     const ctx = {
       commands: { register: (definition) => { registered.push(definition); return () => {}; } },
+      tools: { register: (definition) => { registeredTools.push(definition); return () => {}; } },
       effect: (factory) => factory(),
     };
-    return { ctx, registered };
+    return { ctx, registered, registeredTools };
   };
 
   it('fails to load on an invalid Config instead of running half-configured', () => {
