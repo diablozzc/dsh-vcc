@@ -117,11 +117,11 @@ describe('/dsh-vcc command', () => {
     assert.equal(message.source.dshVcc.replacedRange.startSeq, 0);
   });
 
-  it('carries [User Messages] and the Brief transcript in the Summary body', () => {
+  it('carries [Early Session Requests] and the Brief transcript in the Summary body', () => {
     const session = twoTurnSession();
     runCompactCommand({}, invocation('', session));
     const text = session.appends[0].data.content[0].text;
-    assert.match(text, /\[User Messages\]\n- fix the login bug/);
+    assert.match(text, /\[Early Session Requests\]\n- fix the login bug/);
     assert.match(text, /\[user\]\nfix the login bug/);
     assert.match(text, /Found it in the auth module\./);
   });

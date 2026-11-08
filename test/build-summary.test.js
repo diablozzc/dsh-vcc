@@ -61,7 +61,7 @@ describe('buildSummary', () => {
     assert.deepEqual(summary.sections, []);
   });
 
-  it('produces [User Messages] and the Brief transcript for a real exchange', () => {
+  it('produces [Early Session Requests], [User Messages] and the Brief transcript for a real exchange', () => {
     const events = [
       userEvent(1, 'fix the login bug'),
       assistantEvent(2, 'Looking at the auth module.', [{ id: 'c1', name: 'read', args: { file_path: 'src/auth.ts' } }]),
@@ -69,11 +69,13 @@ describe('buildSummary', () => {
       userEvent(4, 'now run the tests'),
     ];
     const summary = summarize(events);
-    assert.match(summary.text, /\[User Messages\]\n- fix the login bug\n- now run the tests/);
+    // With only two requests in the session, both are "early"; the section that
+    // must always exist for a real exchange is the Brief transcript.
+    assert.match(summary.text, /\[Early Session Requests\]\n- fix the login bug\n- now run the tests/);
     assert.match(summary.text, /\[user\]\nfix the login bug/);
     assert.match(summary.text, /\[assistant\]\nLooking at the auth module\. \(#2\)\n\* read "src\/auth\.ts" \(#2\)/);
     assert.match(summary.text, /\[user\]\nnow run the tests/);
-    assert.deepEqual(summary.sections, ['User Messages', 'Brief transcript']);
+    assert.deepEqual(summary.sections, ['Early Session Requests', 'Brief transcript']);
   });
 
   it('compresses a tool call to one line and hides its result body', () => {
@@ -91,7 +93,7 @@ describe('buildSummary', () => {
 
   it('keeps every empty section out of the text', () => {
     const summary = summarize([userEvent(1, 'do the thing'), assistantEvent(2, 'Done.')]);
-    for (const title of ['Early Session Requests', 'Files And Changes', 'Commits', 'Tracked Commands']) {
+    for (const title of ['Files And Changes', 'Commits', 'Tracked Commands']) {
       assert.doesNotMatch(summary.text, new RegExp(`\\[${title}\\]`));
     }
   });
@@ -102,8 +104,8 @@ describe('buildSummary', () => {
       userEvent(2, '[dsh-vcc v1] earlier summary body', 'dsh-vcc-summary'),
       userEvent(3, 'Current runtime context: workspace D:\\Projects\\x', 'runtime-context'),
     ]);
-    // [User Messages] is the user's own words only.
-    assert.match(summary.text, /\[User Messages\]\n- real request from the user\n\n---/);
+    // The user's own words only; here they are the session's first request.
+    assert.match(summary.text, /\[Early Session Requests\]\n- real request from the user\n\n/);
     // A prior Summary is real state: it survives, marked as not the user speaking.
     assert.match(summary.text, /\[injected\] \(#2\)/);
     // The per-step runtime snapshot is pure boilerplate and is dropped.
@@ -151,7 +153,9 @@ describe('buildSummary', () => {
       userEvent(1, '改成用 JWT 而不是 session cookie'),
       assistantEvent(2, '我先看认证模块。'),
     ]);
-    assert.match(summary.text, /\[User Messages\]/);
+    // A one-turn session puts its single request in [Early Session Requests];
+    // the guaranteed-shape assertion is the Brief transcript plus that section.
+    assert.match(summary.text, /\[Early Session Requests\]/);
     assert.match(summary.text, /改成用 JWT/);
     assert.match(summary.text, /我先看认证模块/);
   });
