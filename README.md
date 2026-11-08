@@ -15,11 +15,13 @@ Or install from a local directory (this repo):
 # via plugin_manager install_bundle <absolute path to this directory>
 ```
 
-## Usage (M0 shell — core in M1)
+## Usage (M1 — ticket 01: minimal compaction loop)
 
-- `/dsh-vcc` — compact now, keeping the last user turn. With `keep:N` keep the last N user turns and send the optional prompt to the agent afterwards.
-- `/vcc-recall` — search compacted history from the chat UI.
-- `vcc_recall` tool — the agent calls this to search compacted history (`query`, `range`, `expand`, `mode: "touched"`, `scope: "all"`).
+- `/dsh-vcc` — compact now, replacing everything before the KeepTail with one Summary. Keeps the last user turn by default; `keep:N` keeps the last N (`keep:0` compacts everything) and any text after `keep:N` is sent to the agent afterwards.
+- `/vcc-recall` — search compacted history from the chat UI. *(ticket 08)*
+- `vcc_recall` tool — the agent calls this to search compacted history (`query`, `range`, `expand`, `mode: "touched"`, `scope: "all"`). *(ticket 08)*
+
+The Summary currently carries `[User Messages]` and the Brief transcript; `[Early Session Requests]`, `[Files And Changes]`, `[Commits]` and `[Tracked Commands]` land in later tickets.
 
 ## Design
 
@@ -27,7 +29,16 @@ See [GLOSSARY.md](GLOSSARY.md) and [docs/adr/](./docs/adr/).
 
 - **Compaction**: replaces earlier session content with a six-section Summary, keeps KeepTail verbatim.
 - **Dual evidence encoding**: every Summary carries a `details.dshVcc` block for machines plus `#NNN` prose references for the model.
-- **Own the compaction surface**: Mode A ships a Host-side service driving `compaction.compactNow`; the pi hooks map onto DSH's `context` / `system-prompt/assemble` listeners (ADR-0001).
+- **Own the compaction surface**: summaries are landed through DSH's own surface-replace primitive (`agent.session.append('user/message', …, { surfaceOp: { op: 'replace', … } })`), never by replacing `ctx.compaction` — see [ADR-0002](docs/adr/0002-surface-replace-write-path.md).
+
+## Tests
+
+```bash
+node --test
+```
+
+Node's built-in test runner; no test framework dependency.
+
 
 ## License
 
