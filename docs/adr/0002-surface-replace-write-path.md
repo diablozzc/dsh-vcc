@@ -1,0 +1,11 @@
+# Land Summaries by surface-replace, not by replacing the compaction service
+
+Context: DSH models compaction as one primitive — appending a `user/message` event carrying `surfaceOp: { op: 'replace', startSeq, endSeq }`. The `compaction` **service** (`ctx.compaction.compactNow` / `compactIfNeeded` / `compactRegion`) is a policy layer above that primitive: it owns trigger policy, the durable compaction lock, and LLM-driven summarization. The desktop profile already mounts `compaction-basic` as that service, and only one implementation may occupy `ctx.compaction` per context.
+
+Decision: M1's `/dsh-vcc` writes summaries through the primitive — `agent.session.append('user/message', summaryMessage, { surfaceOp: { op: 'replace', startSeq, endSeq } })` — and never calls `ctx.compaction`. Taking over the service (`mode: auto` / `override`) is deferred to M2 and requires disabling the `compaction-basic` row.
+
+Why this matters rather than being an implementation detail: calling `compactNow` would run `compaction-basic`'s LLM summarizer, which would (a) destroy the plugin's entire premise — no model calls, deterministic output — and (b) silently produce a summary whose format is not ours. The service is also concurrency-guarded and requires `ManualCompactAgentContext.runMaintenance`, so wrapping it would mean fighting its lock to do work it is configured to do differently.
+
+Consequence: `/dsh-vcc` deliberately does not participate in `compaction/start` — `compaction/end` lifecycle events, so the compaction UI node and its lock are not involved. A second `/dsh-vcc` in the same session is not serialized against the built-in auto-compaction; users who enable `mode: auto` in M2 must expect the two paths to coexist only after the service is replaced. Also, because `CommandResult` has no field that enters the model context, the trailing `[prompt]` of `/dsh-vcc keep:N <prompt>` must be appended as a plain second `user/message`.
+
+Considered options: (1) provide our own `compaction` service — correct long-term, but conflicts with the mounted row and pulls lock/shrink semantics we do not need; (2) intercept `agent/pre-step` and rewrite messages — fights the agent loop and cannot durably replace history; (3) write through the surface primitive — chosen, because it is the exact mechanism DSH itself uses underneath its own summarizer.
