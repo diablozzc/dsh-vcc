@@ -4,9 +4,9 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 摘要包含 `[Files And Changes]`，区分"修改过"与"读取过"，路径裁剪到公共根
-- [ ] 摘要包含 `[Commits]`，最多列出本会话最近 8 条提交的 hash + subject
-- [ ] 会话里没有任何提交时，`[Commits]` 段整体不出现
-- [ ] 空段一律不出现（不渲染空标题）
+- [x] 摘要包含 `[Files And Changes]`，区分"修改过"与"读取过"，路径裁剪到公共根
+- [x] 摘要包含 `[Commits]`，最多列出本会话最近 8 条提交的 hash + subject
+- [x] 会话里没有任何提交时，`[Commits]` 段整体不出现
+- [x] 空段一律不出现（不渲染空标题）

@@ -4,8 +4,8 @@
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `#N:path` 形式的查询能从该条引用里取回该文件的内容
-- [ ] 取不到该文件时给出可读的说明而不是空结果
-- [ ] 与 `[Files And Changes]` 段列出的文件口径一致（读/写/改都算）
+- [x] `#N:path` 形式的查询能从该条引用里取回该文件的内容
+- [x] 取不到该文件时给出可读的说明而不是空结果
+- [x] 与 `[Files And Changes]` 段列出的文件口径一致（读/写/改都算）
