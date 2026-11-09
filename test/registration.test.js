@@ -50,10 +50,10 @@ describe('plugin registration', () => {
     assert.deepEqual(inject, ['commands', 'tools']);
   });
 
-  it('registers both commands, without a leading slash', () => {
+  it('registers every command, without a leading slash', () => {
     const ctx = createCtx();
     apply(ctx);
-    assert.deepEqual(ctx.registered.map((definition) => definition.name), ['dsh-vcc', 'vcc-recall']);
+    assert.deepEqual(ctx.registered.map((definition) => definition.name), ['dsh-vcc', 'vcc-config', 'vcc-recall']);
   });
 
   it('describes the compaction command and advertises keep:N [prompt]', () => {

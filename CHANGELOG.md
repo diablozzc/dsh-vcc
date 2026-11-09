@@ -2,6 +2,8 @@
 
 ## 0.2.0 — M2: automatic compaction and publishable packaging
 
+- **Per-session settings**: `/vcc-config` shows and changes this session's compaction behaviour (`mode`, `threshold`, `keep`, `tracked`, `reset`), stored per session in the profile directory, so one long refactor can run `auto` while a careful review stays `manual`. `enabled` and `debug` remain profile-wide.
+- **Composer menu**: the control under the input box is now a clickable menu (manual / auto / auto+threshold / keep two turns / reset) instead of a static label.
 - **Settings form**: the entry now exports a `Config` schema, so DSH renders the plugin's options (mode, threshold, KeepTail, tracked commands, debug) as a form instead of requiring a hand-edited YAML row. Adds `@deepseek-ai/schemastery` as a runtime dependency, matching the version DSH 0.2.2-rc.1 ships.
 - **Automatic compaction** (`mode: "auto"`): the plugin watches context pressure on the turn boundary and compacts itself once pressure crosses `autoThreshold` (default `0.8`). Any failure is swallowed so a turn can never be broken by it.
 - **`autoThreshold` config key**: a fraction of the context window between 0 and 1.

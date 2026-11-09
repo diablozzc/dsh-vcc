@@ -223,10 +223,11 @@ describe('plugin registration with mode: auto', () => {
     return { ctx, listeners, commands, tools };
   };
 
-  it('does not watch the turn boundary in manual mode', () => {
+  it('watches the turn boundary even in manual mode, so a per-session override can enable auto', () => {
     const { ctx, listeners } = recordingCtx();
     apply(ctx, undefined);
-    assert.equal(listeners.length, 0);
+    assert.equal(listeners.length, 1);
+    assert.equal(listeners[0].event, 'agent/turn-stopping');
   });
 
   it('watches agent/turn-stopping in auto mode', () => {

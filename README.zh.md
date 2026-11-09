@@ -35,6 +35,9 @@ dsh plugin --profile web add dsh-vcc
 | `/dsh-vcc keep:0` | 全部压进摘要 |
 | `/dsh-vcc keep:2 接着把测试补完` | 压缩后把这句话交给 agent |
 | `/vcc-recall <查询>` | 检索被压缩掉的历史 |
+| `/vcc-config` | 查看本会话的压缩设置 |
+| `/vcc-config mode:auto` | 只把本会话切到自动 |
+| `/vcc-config reset` | 恢复 profile 配置 |
 | `vcc_recall`（工具） | 同一套检索，供模型调用 |
 
 `vcc_recall` 按摘要里打印的 `#N` 引用工作：
@@ -72,6 +75,10 @@ dsh plugin --profile web add dsh-vcc
 | `debug` | `false` | 往 profile 目录写 `dsh-vcc-debug.json` |
 
 配置写错会在加载时直接失败，而不是带着半截配置运行。
+
+### 按会话覆盖
+
+`mode`、`autoThreshold`、`keepTailTurns`、`trackedCommands` 可以按会话不同。`/vcc-config mode:auto` 只改当前会话，选择存在 profile 目录的 `dsh-vcc-sessions.json`，重启后仍在。`enabled` 与 `debug` 仍然是全局的。输入框下方那个控件打开的就是同一组选项。
 
 ## 设计
 
