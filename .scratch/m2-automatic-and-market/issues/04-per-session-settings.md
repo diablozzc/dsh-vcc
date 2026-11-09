@@ -17,8 +17,9 @@
 
 ## Comments
 
-- 菜单点击首选 `host.call('set-settings', …)`；该通道在本包上未验证存在，因此失败时回退为把等价 `/vcc-config …` 命令复制到剪贴板，并提示粘贴执行。这样控件不会变成死按钮。
-- 客户端不得 `require` 任何 harness 客户端包（practices.md 明令禁止），因此菜单只用 `react` 与五个内置符号渲染，样式用 `currentColor`/`Canvas` 跟随主题。
+- **点击即执行**：菜单项不再复制命令，而是走宿主自己的命令事务 `commandUi.execute(session, line)`（其底层是 `ctx.remote.commands.execute(sessionId, line, [])`），所以处理器真的会跑。取不到 `commandUi` 时直接退到 `ctx.remote.commands`。
+- **会话来源**：`conversation.composer.dock` 渲染时 props 是空的（`renderSlot(..., {})`），所以按顺序解析：slot props → `ctx.sessions.sessionOf(ctx)`（会话作用域注册时可用）→ 页面 URL 里的会话 id。
+- 失败时不再显示整句提示，只在按钮上出现一个字符状态（`…` 进行中、`✓` 已应用、`!` 失败），并把原因写到包标记的 `console.error`，避免占位文字破坏排版。
+- 客户端不得 `require` 任何 harness 客户端包（practices.md 明令禁止），因此菜单只用 `react` 与内置符号渲染，样式用 `currentColor`/`Canvas` 跟随主题。
 - **语言判定修正**：`LocaleSnapshot` 的字段是 `active`（字符串），不是 `id`。原先按 `id` 读，取不到就静默回落到英文。现已按 `active` 读，并按渲染时读取（locale 可在挂载后变化），另以 `documentElement.lang` 与 `navigator.languages` 兜底。
-- 尚未覆盖的测试面：语言选择发生在客户端渲染里，`node --test` 无法加载 `window.__ModuleLoader__` 形态的 bundle，因此这条路径只有人工目视验证。
-- 未能目视验证：菜单外观与点击路径需要页面重载后在浏览器里确认。
+- 尚未覆盖的测试面：语言与执行路径都发生在客户端渲染里，`node --test` 无法加载 `window.__ModuleLoader__` 形态的 bundle，因此这两条只有人工目视验证；失败时按钮显示 `!` 并在控制台留下 `dsh-vcc: applying "…" failed`。
