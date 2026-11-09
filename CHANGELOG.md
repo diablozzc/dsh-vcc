@@ -2,6 +2,7 @@
 
 ## 0.2.0 — M2: automatic compaction and publishable packaging
 
+- **Settings form**: the entry now exports a `Config` schema, so DSH renders the plugin's options (mode, threshold, KeepTail, tracked commands, debug) as a form instead of requiring a hand-edited YAML row. Adds `@deepseek-ai/schemastery` as a runtime dependency, matching the version DSH 0.2.2-rc.1 ships.
 - **Automatic compaction** (`mode: "auto"`): the plugin watches context pressure on the turn boundary and compacts itself once pressure crosses `autoThreshold` (default `0.8`). Any failure is swallowed so a turn can never be broken by it.
 - **`autoThreshold` config key**: a fraction of the context window between 0 and 1.
 - **Manual and automatic paths share one kernel**: `compactSession` is the only implementation, so both produce the same six-section Summary.

@@ -37,6 +37,7 @@
   "files": [
     "lib/index.js",
     "lib/command.js",
+    "lib/config-schema.js",
     "lib/recall.js",
     "lib/recall-command.js",
     "lib/auto-compact.js",
@@ -77,6 +78,9 @@
   },
   "scripts": {
     "test": "node --test"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.5"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "4.1.0"

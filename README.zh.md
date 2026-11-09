@@ -60,6 +60,8 @@ dsh plugin --profile web add dsh-vcc
 
 ## 配置
 
+所有选项都能在 DSH 的插件设置里直接改（入口导出了 `Config` schema，界面会据此渲染表单）。无界面的 profile 里，也可以直接写插件那一行的同名键：
+
 | 键 | 默认 | 含义 |
 |---|---|---|
 | `enabled` | `true` | 总开关 |
