@@ -48,12 +48,25 @@ Empty sections never appear. A second compaction **merges** into the first rathe
 - `{ query: "#1253:auth.ts" }` — that entry's content for one file
 - `{ scope: "all" }` — also read edited or retried branches (default reads the visible conversation)
 
+## Automatic compaction
+
+Set `mode` to `"auto"` and the plugin compacts on its own when the context pressure crosses `autoThreshold` (a fraction of the window, default `0.8`) at the end of a turn:
+
+```json
+{ "mode": "auto", "autoThreshold": 0.8 }
+```
+
+It does **not** replace DSH's built-in compaction service — it only adds its own. `/compact` keeps using the built-in summarizer; `/dsh-vcc` and automatic mode always produce a dsh-vcc Summary. `mode: "override"` is accepted for compatibility but behaves exactly like `auto` (see [ADR-0003](docs/adr/0003-auto-without-service-takeover.md)).
+
+The default is `mode: "manual"`: installing the plugin changes nothing about your existing sessions.
+
 ## Config
 
 | key | default | meaning |
 |---|---|---|
 | `enabled` | `true` | master switch |
-| `mode` | `"manual"` | `manual` only in M1; `auto`/`override` are M2 |
+| `mode` | `"manual"` | `manual`, `auto`, or `override` (same as `auto`) |
+| `autoThreshold` | `0.8` | pressure fraction that triggers automatic compaction |
 | `keepTailTurns` | `1` | KeepTail when the invocation omits `keep:N` |
 | `trackedCommands` | `[]` | command prefixes whose recent runs survive a Compaction |
 | `debug` | `false` | write `dsh-vcc-debug.json` into the profile directory |
@@ -65,12 +78,17 @@ A bad value fails the plugin at load time instead of running half-configured.
 - [GLOSSARY.md](GLOSSARY.md) — Compaction, Summary, Recall, KeepTail, TrackedCommand.
 - [ADR-0001](docs/adr/0001-own-compaction-surface.md) — own DSH's compaction surface instead of porting Pi's hooks.
 - [ADR-0002](docs/adr/0002-surface-replace-write-path.md) — land Summaries through `session.append` with `surfaceOp: replace`; never call `ctx.compaction`, so no LLM summariser ever runs.
+- [ADR-0003](docs/adr/0003-auto-without-service-takeover.md) — automatic compaction watches pressure itself; it does not take over the compaction service.
 
 Tests: `node --test` (no test framework dependency).
 
+## Market listing
+
+This package is listed on [dsh-plugin.org](https://dsh-plugin.org/zh) by virtue of a public GitHub repository carrying the `dsh-plugin` topic — the site scans that topic daily and labels each plugin with a compatibility status and its DSH target version. Locally it is installed with `plugin_manager`'s `install_bundle`, or from npm with `dsh plugin --profile web add dsh-vcc`.
+
 ## Status
 
-M1 complete: manual compaction with all six sections, KeepTail sizing, cross-compaction merge, global `#N` references, and the recall surface. M2 covers automatic compaction takeover, the Web UI panel, and the plugin-market listing.
+M1 and M2 complete: manual and automatic compaction, six-section summaries, KeepTail sizing, cross-compaction merge, session-global `#N` references, and the full recall surface. Next: a Web UI panel and benchmarks.
 
 ## License
 

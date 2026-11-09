@@ -4,6 +4,39 @@ import { describe, it } from 'node:test';
 import { runCompactCommand, SUMMARY_SOURCE_KIND } from '../lib/command.js';
 import { COMPACTOR } from '../lib/core/build-sections.js';
 
+/**
+ * Every value dsh-session's lossless JSON snapshot refuses.
+ *
+ * `Session.append` validates the event payload before it enters the log, and an
+ * object property holding `undefined` is enough to reject the whole event —
+ * which is how a Summary with an inapplicable optional field failed to land.
+ */
+const jsonUnrepresentable = (value) => {
+  const problems = [];
+  const walk = (current, path, seen) => {
+    if (current === undefined) return problems.push(`${path} is undefined`);
+    if (typeof current === 'number' && !Number.isFinite(current)) return problems.push(`${path} is not a finite number`);
+    if (typeof current === 'bigint' || typeof current === 'function' || typeof current === 'symbol') {
+      return problems.push(`${path} is a ${typeof current}`);
+    }
+    if (current === null || typeof current !== 'object') return;
+    if (seen.has(current)) return problems.push(`${path} is circular`);
+    seen.add(current);
+    if (Array.isArray(current)) {
+      for (let index = 0; index < current.length; index += 1) {
+        if (Object.hasOwn(current, index)) walk(current[index], `${path}[${index}]`, seen);
+        else problems.push(`${path}[${index}] is a sparse hole`);
+      }
+      return;
+    }
+    const proto = Object.getPrototypeOf(current);
+    if (proto !== Object.prototype && proto !== null) return problems.push(`${path} is an exotic object`);
+    for (const key of Object.keys(current)) walk(current[key], `${path}.${key}`, seen);
+  };
+  walk(value, 'data', new Set());
+  return problems;
+};
+
 /** A minimal in-memory Session: a log plus the surface fold we care about. */
 const createSession = (events) => {
   const log = events.slice();
@@ -22,6 +55,17 @@ const createSession = (events) => {
       assert.equal(message.role, 'user', 'a surface user message must have the user role');
       assert.equal(typeof message.source?.kind, 'string', 'message source needs a kind');
       assert.ok(Array.isArray(message.content), 'message content must be an array');
+      // Mirror DSH's snapshotJsonValue too: the event must be losslessly
+      // JSON-serializable, so a key holding `undefined` rejects it outright.
+      assert.deepEqual(jsonUnrepresentable(data), [], 'the event payload must be JSON-serializable');
+      if (opts !== undefined) {
+        // dsh-session builds the surface metadata from the fields that are
+        // actually present, then snapshots it the same way.
+        const metadata = {};
+        if (opts.surfaceOp !== undefined) metadata.surfaceOp = opts.surfaceOp;
+        if (opts.sourceEventSeqs !== undefined) metadata.sourceEventSeqs = opts.sourceEventSeqs;
+        assert.deepEqual(jsonUnrepresentable(metadata), [], 'the surface metadata must be JSON-serializable');
+      }
       appends.push({ type, data, opts });
       const seq = log.length;
       const op = opts?.surfaceOp;
@@ -115,6 +159,18 @@ describe('/dsh-vcc command', () => {
     assert.equal(typeof message.source.dshVcc.tokensBefore, 'number');
     assert.ok(message.source.dshVcc.tokensBefore > 0);
     assert.equal(message.source.dshVcc.replacedRange.startSeq, 0);
+  });
+
+  it('omits inapplicable attribution fields instead of carrying them as undefined', () => {
+    const session = twoTurnSession();
+    const result = runCompactCommand({}, invocation('', session));
+    assert.equal(result.kind, 'success');
+
+    const details = session.appends[0].data.source.dshVcc;
+    const undefinedKeys = Object.keys(details).filter((key) => details[key] === undefined);
+    assert.deepEqual(undefinedKeys, [], 'an absent optional field must be dropped, not set to undefined');
+    assert.equal(Object.hasOwn(details, 'budgetCut'), false, 'this fixture takes no tail-budget cut');
+    assert.equal(details.compactor, COMPACTOR);
   });
 
   it('carries [Early Session Requests] and the Brief transcript in the Summary body', () => {

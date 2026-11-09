@@ -1,8 +1,29 @@
 {
   "name": "dsh-vcc",
-  "version": "0.1.0",
-  "description": "Algorithmic, LLM-free session compaction for DeepSeek Harness — structured, transcript-preserving summaries.",
-  "private": true,
+  "version": "0.2.0",
+  "description": "Algorithmic, LLM-free session compaction for DeepSeek Harness — structured, transcript-preserving summaries with recall.",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "plugin",
+    "compaction",
+    "compact",
+    "context",
+    "recall",
+    "summary"
+  ],
+  "author": "dsh-vcc contributors",
+  "license": "MIT",
+  "homepage": "https://github.com/dsh-vcc/dsh-vcc#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dsh-vcc/dsh-vcc.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dsh-vcc/dsh-vcc/issues"
+  },
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -10,15 +31,26 @@
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
   },
   "files": [
-    "lib",
+    "lib/index.js",
+    "lib/command.js",
+    "lib/recall.js",
+    "lib/recall-command.js",
+    "lib/auto-compact.js",
+    "lib/session-surface.js",
+    "lib/client.js",
+    "lib/core",
+    "lib/extract",
+    "lib/types",
     "locale",
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
     "README.zh.md",
+    "CHANGELOG.md",
     "LICENSE",
     "GLOSSARY.md"
   ],
@@ -32,11 +64,16 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.2-rc.1+": "compatible"
+      }
     }
   },
   "engines": {
     "node": ">=20",
-    "dsh": "^0.2.2-rc.1"
+    "dsh": ">=0.2.2-rc.1"
   },
   "scripts": {
     "test": "node --test"

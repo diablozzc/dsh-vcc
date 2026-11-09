@@ -55,6 +55,7 @@ describe('resolveSettings', () => {
       keepTailTurns: 1,
       trackedCommands: [],
       debug: false,
+      autoThreshold: 0.8,
     });
   });
 
