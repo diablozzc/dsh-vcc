@@ -62,6 +62,8 @@ The default is `mode: "manual"`: installing the plugin changes nothing about you
 
 ## Config
 
+Every option is editable in DSH's plugin settings (the entry exports a `Config` schema, so the harness renders a form). In a headless profile, set the same keys on the plugin's row:
+
 | key | default | meaning |
 |---|---|---|
 | `enabled` | `true` | master switch |
