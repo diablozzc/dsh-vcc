@@ -261,10 +261,10 @@ describe('plugin registration', () => {
     return { ctx, commands, tools };
   };
 
-  it('registers both commands and the recall tool', () => {
+  it('registers the commands and the recall tool', () => {
     const { ctx, commands, tools } = recordingCtx();
     apply(ctx, undefined);
-    assert.deepEqual(commands.map((definition) => definition.name), ['dsh-vcc', 'vcc-recall']);
+    assert.deepEqual(commands.map((definition) => definition.name), ['dsh-vcc', 'vcc-config', 'vcc-recall']);
     assert.equal(tools.length, 1);
     assert.equal(tools[0].name, 'vcc_recall');
   });

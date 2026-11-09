@@ -37,7 +37,10 @@
   "files": [
     "lib/index.js",
     "lib/command.js",
+    "lib/config-command.js",
     "lib/config-schema.js",
+    "lib/session-settings.js",
+    "lib/session-store.js",
     "lib/recall.js",
     "lib/recall-command.js",
     "lib/auto-compact.js",

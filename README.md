@@ -37,6 +37,9 @@ Empty sections never appear. A second compaction **merges** into the first rathe
 | `/dsh-vcc keep:0` | Compact everything |
 | `/dsh-vcc keep:2 接着把测试补完` | Compact, then send that prompt to the agent |
 | `/vcc-recall <query>` | Search history a Compaction removed |
+| `/vcc-config` | Show this session's compaction settings |
+| `/vcc-config mode:auto` | Compact automatically in this session only |
+| `/vcc-config reset` | Back to the profile Config |
 | `vcc_recall` (tool) | The same search, for the model |
 
 `vcc_recall` answers by the `#N` references the summary prints:
@@ -74,6 +77,10 @@ Every option is editable in DSH's plugin settings (the entry exports a `Config` 
 | `debug` | `false` | write `dsh-vcc-debug.json` into the profile directory |
 
 A bad value fails the plugin at load time instead of running half-configured.
+
+### Per-session overrides
+
+`mode`, `autoThreshold`, `keepTailTurns` and `trackedCommands` can differ per session. `/vcc-config mode:auto` changes only the current session; the choice is stored in `dsh-vcc-sessions.json` in the profile directory and survives a restart. `enabled` and `debug` stay profile-wide. The control under the composer opens the same choices as a menu.
 
 ## Design
 
