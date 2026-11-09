@@ -46,12 +46,25 @@ dsh plugin --profile web add dsh-vcc
 - `{ query: "#1253:auth.ts" }` —— 该条目里某个文件的内容
 - `{ scope: "all" }` —— 同时读被编辑/重试出来的分支（默认只读当前可见对话）
 
+## 自动压缩
+
+把 `mode` 设成 `"auto"`，插件就会在回合收尾时自己检查上下文压力，越过 `autoThreshold`（占窗口的比例，默认 `0.8`）就压一次：
+
+```json
+{ "mode": "auto", "autoThreshold": 0.8 }
+```
+
+它**不会**替换 DSH 内置的压缩服务，只是增加自己的那条路径。`/compact` 仍然用内置的 LLM 摘要；`/dsh-vcc` 和自动模式产出的永远是 dsh-vcc Summary。`mode: "override"` 为兼容性保留，行为与 `auto` 完全相同（见 [ADR-0003](docs/adr/0003-auto-without-service-takeover.md)）。
+
+默认是 `mode: "manual"`：装上新插件不会改变你现有会话的任何行为。
+
 ## 配置
 
 | 键 | 默认 | 含义 |
 |---|---|---|
 | `enabled` | `true` | 总开关 |
-| `mode` | `"manual"` | M1 只实现 `manual`；`auto`/`override` 属 M2 |
+| `mode` | `"manual"` | `manual`、`auto`，或 `override`（等同 `auto`） |
+| `autoThreshold` | `0.8` | 触发自动压缩的压力比例 |
 | `keepTailTurns` | `1` | 未写 `keep:N` 时的默认 KeepTail |
 | `trackedCommands` | `[]` | 需要跨压缩保留的命令前缀 |
 | `debug` | `false` | 往 profile 目录写 `dsh-vcc-debug.json` |
@@ -63,12 +76,17 @@ dsh plugin --profile web add dsh-vcc
 - [GLOSSARY.md](GLOSSARY.md) —— Compaction / Summary / Recall / KeepTail / TrackedCommand 的定义。
 - [ADR-0001](docs/adr/0001-own-compaction-surface.md) —— 接管 DSH 的压缩表面，而不是照搬 Pi 的钩子。
 - [ADR-0002](docs/adr/0002-surface-replace-write-path.md) —— 通过 `session.append` 带 `surfaceOp: replace` 落地摘要，从不调用 `ctx.compaction`，因此不会触发任何 LLM 摘要。
+- [ADR-0003](docs/adr/0003-auto-without-service-takeover.md) —— 自动压缩自己盯压力，不接管压缩服务。
 
 测试：`node --test`（不引入测试框架依赖）。
 
+## 市场上架
+
+本包通过"公开 GitHub 仓库 + `dsh-plugin` 话题标签"被 [dsh-plugin.org](https://dsh-plugin.org/zh) 收录——站点每日扫描该标签，并为每个插件标注兼容状态与目标 DSH 版本。本地用 `plugin_manager` 的 `install_bundle` 安装，或从 npm 用 `dsh plugin --profile web add dsh-vcc`。
+
 ## 状态
 
-M1 完成：手动压缩、六段摘要、KeepTail 伸缩、跨压缩合并、全局 `#N` 引用、完整 recall 面。M2 包含自动接管压缩、Web UI 面板与插件市场上架。
+M1 与 M2 均已完成：手动与自动压缩、六段摘要、KeepTail 伸缩、跨压缩合并、全局 `#N` 引用、完整 recall 面。后续：Web UI 面板与 benchmarks。
 
 ## 许可证
 

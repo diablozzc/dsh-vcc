@@ -19,5 +19,5 @@ Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/d
 `dsh-vcc` is a DeepSeek Harness (DSH) Host plugin: algorithmic, LLM-free session compaction, ported from [pi-vcc](https://github.com/sting8k/pi-vcc) (MIT).
 
 - Vocabulary: `GLOSSARY.md` is authoritative. Use **Compaction**, **Summary**, **Recall**, **KeepTail**, **TrackedCommand** exactly as defined there.
-- Architecture constraint: see `docs/adr/0001-own-compaction-surface.md` — the plugin owns DSH's compaction surface rather than emulating Pi's hooks.
-- Current state: M0 shell installed and booting; the compaction core is M1 and not yet implemented.
+- Architecture constraints: `docs/adr/0001-own-compaction-surface.md` (own DSH's surface rather than emulating Pi's hooks), `docs/adr/0002-surface-replace-write-path.md` (land Summaries via `session.append` with `surfaceOp: replace`; never call `ctx.compaction`), `docs/adr/0003-auto-without-service-takeover.md` (automatic mode watches pressure itself; it does not take over the compaction service).
+- Current state: M1 and M2 delivered — manual `/dsh-vcc`, automatic pressure-triggered compaction, six-section summaries, cross-compaction merge, global `#N` references, and the `vcc_recall` / `/vcc-recall` recall surface. Run `node --test`. Remaining ideas: Web UI panel, benchmarks, cross-session recall.
