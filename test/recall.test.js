@@ -350,29 +350,30 @@ describe('plugin registration', () => {
     const ctx = {
       commands: { register: (definition) => { commands.push(definition); return () => {}; } },
       tools: { register: (definition) => { tools.push(definition); return () => {}; } },
+      sessionProjections: { register: () => {} },
       effect: (factory) => factory(),
     };
     return { ctx, commands, tools };
   };
 
-  it('registers the commands and the recall tool', () => {
+  it('registers the commands and the recall tool', async () => {
     const { ctx, commands, tools } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     assert.deepEqual(commands.map((definition) => definition.name), ['dsh-vcc', 'vcc-config', 'vcc-recall']);
     assert.equal(tools.length, 1);
     assert.equal(tools[0].name, 'vcc_recall');
   });
 
-  it('describes the recall tool so a model can discover it', () => {
+  it('describes the recall tool so a model can discover it', async () => {
     const { ctx, tools } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     assert.match(tools[0].description, /compaction removed/);
     assert.deepEqual(Object.keys(tools[0].parameters.properties).sort(), ['expand', 'mode', 'page', 'query', 'range', 'scope']);
   });
 
   it('runs the tool through the session and renders text', async () => {
     const { ctx, tools } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     const session = makeSession({ surface: [1, 2, 3] });
     const value = await tools[0].execute({ query: 'auth' }, { agent: { id: 's', session } });
     const blocks = tools[0].output.render({}, value);

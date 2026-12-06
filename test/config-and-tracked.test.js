@@ -160,19 +160,22 @@ describe('plugin registration and Config', () => {
     const ctx = {
       commands: { register: (definition) => { registered.push(definition); return () => {}; } },
       tools: { register: (definition) => { registeredTools.push(definition); return () => {}; } },
+      sessionProjections: { register: () => {} },
       effect: (factory) => factory(),
     };
     return { ctx, registered, registeredTools };
   };
 
-  it('fails to load on an invalid Config instead of running half-configured', () => {
+  it('fails to load on an invalid Config instead of running half-configured', async () => {
     const { ctx } = recordingCtx();
-    assert.throws(() => apply(ctx, { mode: 'nope' }), /"mode"/);
+    // apply is async (it awaits the projection registration), so the guard
+    // surfaces as a rejection rather than a synchronous throw.
+    await assert.rejects(() => apply(ctx, { mode: 'nope' }), /"mode"/);
   });
 
-  it('passes the resolved settings to the handler', () => {
+  it('passes the resolved settings to the handler', async () => {
     const { ctx, registered } = recordingCtx();
-    apply(ctx, { enabled: false });
+    await apply(ctx, { enabled: false });
     const result = registered[0].handler({ rawInput: '', agent: {} });
     assert.equal(result.kind, 'error');
     assert.match(result.text, /disabled/);

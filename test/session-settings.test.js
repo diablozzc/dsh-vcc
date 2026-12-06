@@ -333,6 +333,7 @@ describe('registration', () => {
     const ctx = {
       commands: { register: (definition) => { commands.push(definition); return () => {}; } },
       tools: { register: () => () => {} },
+      sessionProjections: { register: () => {} },
       on: (event) => { events.push(event); return () => {}; },
       effect: (factory) => factory(),
       get: () => undefined,
@@ -340,15 +341,15 @@ describe('registration', () => {
     return { ctx, commands, events };
   };
 
-  it('registers the three commands', () => {
+  it('registers the three commands', async () => {
     const { ctx, commands } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     assert.deepEqual(commands.map((definition) => definition.name), ['dsh-vcc', 'vcc-config', 'vcc-recall']);
   });
 
-  it('watches the turn boundary even in manual mode, so a per-session override can enable auto', () => {
+  it('watches the turn boundary even in manual mode, so a per-session override can enable auto', async () => {
     const { ctx, events } = recordingCtx();
-    apply(ctx, { mode: 'manual' });
+    await apply(ctx, { mode: 'manual' });
     assert.deepEqual(events, ['agent/turn-stopping']);
   });
 });

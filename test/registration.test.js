@@ -3,15 +3,18 @@ import { describe, it } from 'node:test';
 
 import { apply, inject, name } from '../lib/index.js';
 import { COMPACTOR } from '../lib/core/build-sections.js';
+import { TIMELINE_PROJECTION_KEY } from '../lib/timeline-projection.js';
 
-/** The smallest ctx that can mount the plugin: a command registry, a tool registry and effects. */
+/** The smallest ctx that can mount the plugin: command, tool and projection registries plus effects. */
 const createCtx = () => {
   const registered = [];
   const registeredTools = [];
+  const registeredProjections = [];
   const disposers = [];
   return {
     registered,
     registeredTools,
+    registeredProjections,
     commands: {
       register(definition) {
         registered.push(definition);
@@ -28,6 +31,13 @@ const createCtx = () => {
           const at = registeredTools.indexOf(definition);
           if (at >= 0) registeredTools.splice(at, 1);
         };
+      },
+    },
+    // The real registry ties each registration to the registrant's fiber
+    // lifecycle (unloading removes the key), so apply needs no disposer here.
+    sessionProjections: {
+      register(definition) {
+        registeredProjections.push(definition);
       },
     },
     effect(execute) {
@@ -47,34 +57,42 @@ const createCtx = () => {
 describe('plugin registration', () => {
   it('declares the plugin name and its service dependencies', () => {
     assert.equal(name, COMPACTOR);
-    assert.deepEqual(inject, ['commands', 'tools']);
+    assert.deepEqual(inject, ['commands', 'tools', 'sessionProjections']);
   });
 
-  it('registers every command, without a leading slash', () => {
+  it('registers every command, without a leading slash', async () => {
     const ctx = createCtx();
-    apply(ctx);
+    await apply(ctx);
     assert.deepEqual(ctx.registered.map((definition) => definition.name), ['dsh-vcc', 'vcc-config', 'vcc-recall']);
   });
 
-  it('describes the compaction command and advertises keep:N [prompt]', () => {
+  it('describes the compaction command and advertises keep:N [prompt]', async () => {
     const ctx = createCtx();
-    apply(ctx);
+    await apply(ctx);
     const [definition] = ctx.registered;
     assert.ok(definition.description.trim().length > 0);
     assert.equal(definition.input.hint, 'keep:N [prompt]');
     assert.equal(typeof definition.handler, 'function');
   });
 
-  it('registers the vcc_recall tool exactly once', () => {
+  it('registers the vcc_recall tool exactly once', async () => {
     const ctx = createCtx();
-    apply(ctx);
+    await apply(ctx);
     assert.equal(ctx.registeredTools.length, 1);
     assert.equal(ctx.registeredTools[0].name, 'vcc_recall');
   });
 
-  it('unregisters every registration when its effect is disposed', () => {
+  it('registers the Compaction timeline projection exactly once', async () => {
     const ctx = createCtx();
-    apply(ctx);
+    await apply(ctx);
+    assert.equal(ctx.registeredProjections.length, 1);
+    assert.equal(ctx.registeredProjections[0].key, TIMELINE_PROJECTION_KEY);
+    assert.equal(typeof ctx.registeredProjections[0].apply, 'function');
+  });
+
+  it('unregisters every registration when its effect is disposed', async () => {
+    const ctx = createCtx();
+    await apply(ctx);
     ctx.disposeAll();
     assert.equal(ctx.registered.length, 0);
     assert.equal(ctx.registeredTools.length, 0);
@@ -82,7 +100,7 @@ describe('plugin registration', () => {
 
   it('forwards the invocation to the command handler', async () => {
     const ctx = createCtx();
-    apply(ctx);
+    await apply(ctx);
     const result = await ctx.registered[0].handler({
       commandId: 'c',
       agent: { id: 's', session: undefined },

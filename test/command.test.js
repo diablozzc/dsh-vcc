@@ -158,6 +158,8 @@ describe('/dsh-vcc command', () => {
     assert.equal(message.source.dshVcc.firstKeptEntryId, 2);
     assert.equal(typeof message.source.dshVcc.tokensBefore, 'number');
     assert.ok(message.source.dshVcc.tokensBefore > 0);
+    assert.equal(typeof message.source.dshVcc.tokensAfter, 'number');
+    assert.ok(message.source.dshVcc.tokensAfter > 0);
     assert.equal(message.source.dshVcc.replacedRange.startSeq, 0);
   });
 
@@ -187,6 +189,7 @@ describe('/dsh-vcc command', () => {
     const result = runCompactCommand({}, invocation('', session));
     assert.match(result.text, /KeepTail 1\/2 turns/);
     assert.match(result.text, /tok before/);
+    assert.match(result.text, /tok after/);
   });
 
   it('honours keep:0 by compacting the whole surface without a kept boundary', () => {

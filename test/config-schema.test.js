@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, MODES, resolveSettings } from '../lib/core/settings.j
 const createCtx = () => ({
   commands: { register: () => () => {} },
   tools: { register: () => () => {} },
+  sessionProjections: { register: () => {} },
   on: () => () => {},
   effect: (factory) => factory(),
   get: () => undefined,
@@ -66,12 +67,14 @@ describe('Config schema export', () => {
     assert.match(JSON.stringify(json), /compaction mode|manual/);
   });
 
-  it('still guards at apply time, so a hand-edited row cannot half-run', () => {
-    assert.throws(() => apply(createCtx(), { mode: 'nope' }), /"mode"/);
+  it('still guards at apply time, so a hand-edited row cannot half-run', async () => {
+    // apply is async (it awaits the projection registration), so the guard
+    // surfaces as a rejection rather than a synchronous throw.
+    await assert.rejects(() => apply(createCtx(), { mode: 'nope' }), /"mode"/);
   });
 
-  it('accepts a schema-resolved config', () => {
-    assert.doesNotThrow(() => apply(createCtx(), Config({ mode: 'auto' })));
+  it('accepts a schema-resolved config', async () => {
+    await apply(createCtx(), Config({ mode: 'auto' }));
   });
 
   it('keeps the hand-written resolver and the schema compatible', () => {
