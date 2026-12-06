@@ -76,6 +76,31 @@ describe('extractFileOps', () => {
   it('does not confuse a comparison operator with a redirect', () => {
     assert.deepEqual(redirectedPaths('if [ 1 -gt 0 ]; then echo ok; fi'), []);
   });
+
+  it('does not read arrows, comparisons, or $null in an inline script as redirects', () => {
+    // Issue 04: the live #1346 pollution — a `node -e` one-liner whose script
+    // body contains `=>`, `>=` and `2>$null`. The old regex captured script
+    // fragments (`d+=c).on('end',`, `=1215`, `$null`) as file paths.
+    const command = `& 'D:\\miniconda3\\Library\\bin\\zstd.exe' -dc 'session.v4.jsonl.zstd' 2>$null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{for(const l of d.split('\\n')){const e=JSON.parse(l);if(e.seq>=1215&&e.type!=='system/step'){console.log(e.seq,e.type)}}})"`;
+    assert.deepEqual(redirectedPaths(command), []);
+  });
+
+  it('drops shell-variable redirect targets', () => {
+    assert.deepEqual(redirectedPaths('cmd > $null 2>&1'), []);
+  });
+
+  it('drops code-fragment targets that carry code punctuation', () => {
+    // A bare comparison without spaces (`x>y`) is a documented residual;
+    // fragments carrying code punctuation are filtered out instead.
+    assert.deepEqual(redirectedPaths(`echo a>b?'yes':'no'`), []);
+  });
+
+  it('keeps real redirect targets: Windows paths, /dev/null, quoted names', () => {
+    assert.deepEqual(
+      redirectedPaths('cmd > C:\\Users\\x\\out.log 2> /dev/null && echo hi >> "my file.txt"'),
+      ['C:\\Users\\x\\out.log', '/dev/null', 'my file.txt'],
+    );
+  });
 });
 
 describe('commonRoot / relativeTo', () => {

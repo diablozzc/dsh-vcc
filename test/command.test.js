@@ -264,3 +264,49 @@ describe('/dsh-vcc command', () => {
     assert.equal(session.surface.nodes[0], 0);
   });
 });
+
+describe('previous Summary detection', () => {
+  it('does not adopt a Host checkpoint that quotes the attribution trailer', () => {
+    // Issue 05: the Host's compact-checkpoint prose quotes the `[dsh-vcc v1]`
+    // trailer verbatim. The trailer fallback must not adopt it as the previous
+    // Summary — the merge would degrade (no structured sections, pinned early
+    // requests lost, Brief polluted by prose). Before the kind gate this case
+    // reported previousSummaryUsed === true.
+    const session = createSession([
+      userEvent(0, 'first request'),
+      assistantEvent(1, 'on it'),
+      userEvent(2, 'Session checkpoint.\n\n[dsh-vcc v1] 5 items summarized\n\n- did the thing', 'compact-checkpoint'),
+      userEvent(3, 'second request'),
+      assistantEvent(4, 'done'),
+    ]);
+    const result = runCompactCommand({}, invocation('', session));
+    assert.equal(result.kind, 'success');
+    const [appended] = session.appends;
+    assert.equal(appended.data.source.dshVcc.previousSummaryUsed, false);
+  });
+
+  it('still merges a markerless old Summary whose source was lost', () => {
+    // The fallback's original purpose (issue 05 regression guard): a Summary
+    // from a log that dropped the marker — no `source` at all — keeps merging
+    // instead of being silently replaced. Passes before and after the fix.
+    const markerless = {
+      type: 'user/message',
+      seq: 0,
+      time: 0,
+      data: {
+        id: 'old-summary',
+        role: 'user',
+        content: [{ type: 'text', text: '[dsh-vcc v1] 3 items summarized\n\n- earlier work' }],
+      },
+    };
+    const session = createSession([
+      markerless,
+      userEvent(1, 'second request'),
+      assistantEvent(2, 'done'),
+    ]);
+    const result = runCompactCommand({}, invocation('', session));
+    assert.equal(result.kind, 'success');
+    const [appended] = session.appends;
+    assert.equal(appended.data.source.dshVcc.previousSummaryUsed, true);
+  });
+});

@@ -17,7 +17,8 @@ import {
 import { normalizeEvents } from '../lib/core/normalize.js';
 import { filterNoise } from '../lib/core/filter-noise.js';
 import { buildSummary } from '../lib/core/build-sections.js';
-import { writeDebugSnapshot, profileDirectory, DEBUG_FILE } from '../lib/core/debug-snapshot.js';
+import { writeDebugSnapshot, DEBUG_FILE } from '../lib/core/debug-snapshot.js';
+import { profileDirectory } from '../lib/core/host-paths.js';
 
 const userEvent = (seq, text) => ({
   type: 'user/message',
