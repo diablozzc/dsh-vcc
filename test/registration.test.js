@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { apply, inject, name } from '../lib/index.js';
 import { COMPACTOR } from '../lib/core/build-sections.js';
 import { TIMELINE_PROJECTION_KEY } from '../lib/timeline-projection.js';
+import { RECALL_PROJECTION_KEY } from '../lib/recall-projection.js';
 
 /** The smallest ctx that can mount the plugin: command, tool and projection registries plus effects. */
 const createCtx = () => {
@@ -82,12 +83,12 @@ describe('plugin registration', () => {
     assert.equal(ctx.registeredTools[0].name, 'vcc_recall');
   });
 
-  it('registers the Compaction timeline projection exactly once', async () => {
+  it('registers the Compaction timeline and recall projections exactly once', async () => {
     const ctx = createCtx();
     await apply(ctx);
-    assert.equal(ctx.registeredProjections.length, 1);
-    assert.equal(ctx.registeredProjections[0].key, TIMELINE_PROJECTION_KEY);
-    assert.equal(typeof ctx.registeredProjections[0].apply, 'function');
+    assert.equal(ctx.registeredProjections.length, 2);
+    assert.deepEqual(ctx.registeredProjections.map((definition) => definition.key), [TIMELINE_PROJECTION_KEY, RECALL_PROJECTION_KEY]);
+    assert.ok(ctx.registeredProjections.every((definition) => typeof definition.apply === 'function'));
   });
 
   it('unregisters every registration when its effect is disposed', async () => {
