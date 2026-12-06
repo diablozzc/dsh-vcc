@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — M3: visible and released
+
+- **Web UI panel**: a right-sidebar "Compact" tab (zh: 压缩) for the active session — a compaction timeline with trigger (`manual`/`auto`), tokens before → after, kept user turns, and badges for a merged previous Summary, a full-surface fallback, or a tail-budget cut; on-demand Summary viewing (newest or any earlier one); and in-panel Recall search (keywords, `#N`, `range:12-40`) rendering the latest result. Backed by two session projections (`dsh-vcc-timeline`, `dsh-vcc-recall`); the composer menu exposes the same per-session controls. Bilingual (zh/en), theme-aware, with empty states.
+- **Benchmarks**: `npm run bench` replays four deterministic synthetic sessions (8 / 40 / 24×2 / 16 turns) through the real compaction pipeline — offline, LLM-free, fixed seeds, byte-identical across runs. Reports compression rate (72.4% overall; 82.7% on a 40-turn session), Recall hit rate (88/88 with `scope: "all"`), and KeepTail fidelity (100%). The numbers, including the honest lineage degradation on long sessions, are cited in the README.
+- **Regression test**: a second Compaction over an already-compacted session stamps a numerically reversed but positionally valid `surfaceOp: replace` range (startSeq 8 > endSeq 7), matching DSH's positional fold semantics; the test mock now validates message roles per event type.
+- **Release**: distributed from the GitHub repository (tag `v0.3.0`, topic `dsh-plugin`) — not published to npm; README install wording updated accordingly.
+
 ## 0.2.0 — M2: automatic compaction and publishable packaging
 
 - **Per-session settings**: `/vcc-config` shows and changes this session's compaction behaviour (`mode`, `threshold`, `keep`, `tracked`, `reset`), stored per session in the profile directory, so one long refactor can run `auto` while a careful review stays `manual`. `enabled` and `debug` remain profile-wide.
