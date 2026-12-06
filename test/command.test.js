@@ -52,7 +52,12 @@ const createSession = (events) => {
       const message = type === 'user/message' ? data : data?.message;
       assert.equal(typeof message?.id, 'string', 'message must carry an id');
       assert.notEqual(message.id, '', 'message id must not be empty');
-      assert.equal(message.role, 'user', 'a surface user message must have the user role');
+      // dsh-session asserts the role per surface event type: user/message must
+      // carry the user role, assistant/message the assistant role.
+      const expectedRole = type === 'user/message' ? 'user' : type === 'assistant/message' ? 'assistant' : null;
+      if (expectedRole !== null) {
+        assert.equal(message.role, expectedRole, `a ${type} must carry the ${expectedRole} role`);
+      }
       assert.equal(typeof message.source?.kind, 'string', 'message source needs a kind');
       assert.ok(Array.isArray(message.content), 'message content must be an array');
       // Mirror DSH's snapshotJsonValue too: the event must be losslessly
@@ -158,6 +163,8 @@ describe('/dsh-vcc command', () => {
     assert.equal(message.source.dshVcc.firstKeptEntryId, 2);
     assert.equal(typeof message.source.dshVcc.tokensBefore, 'number');
     assert.ok(message.source.dshVcc.tokensBefore > 0);
+    assert.equal(typeof message.source.dshVcc.tokensAfter, 'number');
+    assert.ok(message.source.dshVcc.tokensAfter > 0);
     assert.equal(message.source.dshVcc.replacedRange.startSeq, 0);
   });
 
@@ -187,6 +194,7 @@ describe('/dsh-vcc command', () => {
     const result = runCompactCommand({}, invocation('', session));
     assert.match(result.text, /KeepTail 1\/2 turns/);
     assert.match(result.text, /tok before/);
+    assert.match(result.text, /tok after/);
   });
 
   it('honours keep:0 by compacting the whole surface without a kept boundary', () => {
@@ -262,5 +270,105 @@ describe('/dsh-vcc command', () => {
     // The system prompt is still surface node 0 after the replace.
     assert.ok(session.surface.nodes.length >= 1);
     assert.equal(session.surface.nodes[0], 0);
+  });
+});
+
+describe('previous Summary detection', () => {
+  it('does not adopt a Host checkpoint that quotes the attribution trailer', () => {
+    // Issue 05: the Host's compact-checkpoint prose quotes the `[dsh-vcc v1]`
+    // trailer verbatim. The trailer fallback must not adopt it as the previous
+    // Summary — the merge would degrade (no structured sections, pinned early
+    // requests lost, Brief polluted by prose). Before the kind gate this case
+    // reported previousSummaryUsed === true.
+    const session = createSession([
+      userEvent(0, 'first request'),
+      assistantEvent(1, 'on it'),
+      userEvent(2, 'Session checkpoint.\n\n[dsh-vcc v1] 5 items summarized\n\n- did the thing', 'compact-checkpoint'),
+      userEvent(3, 'second request'),
+      assistantEvent(4, 'done'),
+    ]);
+    const result = runCompactCommand({}, invocation('', session));
+    assert.equal(result.kind, 'success');
+    const [appended] = session.appends;
+    assert.equal(appended.data.source.dshVcc.previousSummaryUsed, false);
+  });
+
+  it('still merges a markerless old Summary whose source was lost', () => {
+    // The fallback's original purpose (issue 05 regression guard): a Summary
+    // from a log that dropped the marker — no `source` at all — keeps merging
+    // instead of being silently replaced. Passes before and after the fix.
+    const markerless = {
+      type: 'user/message',
+      seq: 0,
+      time: 0,
+      data: {
+        id: 'old-summary',
+        role: 'user',
+        content: [{ type: 'text', text: '[dsh-vcc v1] 3 items summarized\n\n- earlier work' }],
+      },
+    };
+    const session = createSession([
+      markerless,
+      userEvent(1, 'second request'),
+      assistantEvent(2, 'done'),
+    ]);
+    const result = runCompactCommand({}, invocation('', session));
+    assert.equal(result.kind, 'success');
+    const [appended] = session.appends;
+    assert.equal(appended.data.source.dshVcc.previousSummaryUsed, true);
+  });
+
+  it('stamps a positionally valid replace range when a second Compaction shadows the previous Summary plus later events', () => {
+    // Regression guard for the surface-replace contract (ADR-0002). DSH folds
+    // `surfaceOp: replace` positionally — `startSeq` must sit on the surface at
+    // or before `endSeq` — never numerically. After a Compaction the surface is
+    // [Summary(highest seq so far), ...kept events], so a second Compaction can
+    // stamp a range whose startSeq is numerically greater than its endSeq
+    // (here 8 > 7). The stamp is still valid because positionally 8 precedes 7.
+    const session = createSession([
+      userEvent(0, 'first request'),
+      assistantEvent(1, 'first answer'),
+      userEvent(2, 'second request'),
+      assistantEvent(3, 'second answer'),
+      userEvent(4, 'third request'),
+      assistantEvent(5, 'third answer'),
+      userEvent(6, 'fourth request'),
+      assistantEvent(7, 'fourth answer'),
+    ]);
+    const first = runCompactCommand({}, invocation('', session));
+    assert.equal(first.kind, 'success');
+    // The Summary lands at seq 8, replacing seqs 0..5; the fourth turn survives.
+    assert.deepEqual(session.appends[0].opts.surfaceOp, { op: 'replace', startSeq: 0, endSeq: 5 });
+    assert.deepEqual(session.surface.nodes, [8, 6, 7]);
+
+    // The conversation keeps growing after the Compaction.
+    session.append('user/message',
+      { id: 'u9', role: 'user', content: [{ type: 'text', text: 'fifth request' }], source: { kind: 'user' } },
+      { surfaceOp: 'append' });
+    session.append('assistant/message',
+      { turn: 2, step: 1, stream: [], message: { id: 'a10', role: 'assistant', source: { kind: 'model', provider: 'p', model: 'm' }, content: [{ type: 'text', text: 'fifth answer' }] } },
+      { surfaceOp: 'append' });
+    session.append('user/message',
+      { id: 'u11', role: 'user', content: [{ type: 'text', text: 'sixth request' }], source: { kind: 'user' } },
+      { surfaceOp: 'append' });
+    session.append('assistant/message',
+      { turn: 2, step: 1, stream: [], message: { id: 'a12', role: 'assistant', source: { kind: 'model', provider: 'p', model: 'm' }, content: [{ type: 'text', text: 'sixth answer' }] } },
+      { surfaceOp: 'append' });
+    assert.deepEqual(session.surface.nodes, [8, 6, 7, 9, 10, 11, 12]);
+
+    // A second Compaction keeping two turns shadows the Summary (seq 8) plus
+    // seqs 6 and 7: startSeq 8 > endSeq 7 numerically, positions 0..2.
+    const second = runCompactCommand({}, invocation('keep:2', session));
+    assert.equal(second.kind, 'success');
+    // The growth appends above are recorded too; the second Summary is the only
+    // replace after the first one at appends[0].
+    const [secondAppend] = session.appends.slice(1).filter((entry) => typeof entry.opts?.surfaceOp === 'object');
+    assert.ok(secondAppend, 'the second Compaction must append exactly one replace');
+    assert.deepEqual(secondAppend.opts.surfaceOp, { op: 'replace', startSeq: 8, endSeq: 7 });
+    assert.deepEqual(secondAppend.opts.sourceEventSeqs, [8, 6, 7]);
+    assert.equal(secondAppend.data.source.dshVcc.previousSummaryUsed, true);
+    // The kept tail — the fifth and sixth turns — survives verbatim behind the
+    // new Summary at seq 13.
+    assert.deepEqual(session.surface.nodes, [13, 9, 10, 11, 12]);
   });
 });

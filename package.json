@@ -1,6 +1,6 @@
 {
   "name": "dsh-vcc",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Algorithmic, LLM-free session compaction for DeepSeek Harness — structured, transcript-preserving summaries with recall.",
   "keywords": [
     "dsh-plugin",
@@ -16,13 +16,13 @@
   ],
   "author": "dsh-vcc contributors",
   "license": "MIT",
-  "homepage": "https://github.com/dsh-vcc/dsh-vcc#readme",
+  "homepage": "https://github.com/diablozzc/dsh-vcc#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dsh-vcc/dsh-vcc.git"
+    "url": "git+https://github.com/diablozzc/dsh-vcc.git"
   },
   "bugs": {
-    "url": "https://github.com/dsh-vcc/dsh-vcc/issues"
+    "url": "https://github.com/diablozzc/dsh-vcc/issues"
   },
   "type": "module",
   "main": "lib/index.js",
@@ -43,6 +43,8 @@
     "lib/session-store.js",
     "lib/recall.js",
     "lib/recall-command.js",
+    "lib/timeline-projection.js",
+    "lib/recall-projection.js",
     "lib/auto-compact.js",
     "lib/session-surface.js",
     "lib/client.js",
@@ -66,7 +68,8 @@
       "platform": "web",
       "immediately": true,
       "inject": [
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     },
     "compatibility": {
@@ -80,7 +83,8 @@
     "dsh": ">=0.2.2-rc.1"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "bench": "node bench/run.js"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.18.5"

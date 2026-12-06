@@ -211,6 +211,7 @@ describe('plugin registration with mode: auto', () => {
     const ctx = {
       commands: { register: (definition) => { commands.push(definition); return () => {}; } },
       tools: { register: (definition) => { tools.push(definition); return () => {}; } },
+      sessionProjections: { register: () => {} },
       on: (event, listener) => {
         listeners.push({ event, listener });
         return () => {
@@ -223,23 +224,23 @@ describe('plugin registration with mode: auto', () => {
     return { ctx, listeners, commands, tools };
   };
 
-  it('watches the turn boundary even in manual mode, so a per-session override can enable auto', () => {
+  it('watches the turn boundary even in manual mode, so a per-session override can enable auto', async () => {
     const { ctx, listeners } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     assert.equal(listeners.length, 1);
     assert.equal(listeners[0].event, 'agent/turn-stopping');
   });
 
-  it('watches agent/turn-stopping in auto mode', () => {
+  it('watches agent/turn-stopping in auto mode', async () => {
     const { ctx, listeners } = recordingCtx();
-    apply(ctx, { mode: 'auto' });
+    await apply(ctx, { mode: 'auto' });
     assert.equal(listeners.length, 1);
     assert.equal(listeners[0].event, 'agent/turn-stopping');
   });
 
-  it('does not watch anything when disabled', () => {
+  it('does not watch anything when disabled', async () => {
     const { ctx, listeners } = recordingCtx();
-    apply(ctx, { mode: 'auto', enabled: false });
+    await apply(ctx, { mode: 'auto', enabled: false });
     assert.equal(listeners.length, 0);
   });
 });

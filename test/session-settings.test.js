@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
@@ -18,6 +18,7 @@ import {
   readStore,
   writeSessionOverride,
 } from '../lib/session-store.js';
+import { defaultHomeDirectory, profileDirectory } from '../lib/core/host-paths.js';
 import { settingsForSession } from '../lib/session-settings.js';
 import { runConfigCommand } from '../lib/config-command.js';
 import { resolveSettings } from '../lib/core/settings.js';
@@ -168,6 +169,36 @@ describe('session store', () => {
     assert.equal(readSessionOverride('sess-1', {}), undefined);
   });
 
+  it('reports whether the override reached the file', () => {
+    const written = writeSessionOverride('sess-1', { mode: 'auto' }, env());
+    assert.equal(written.ok, true);
+    assert.equal(written.persisted, true);
+    assert.deepEqual(written.override, { mode: 'auto' });
+  });
+
+  it('keeps the override in memory when the directory cannot be written', () => {
+    // A path that can never hold a directory: every write throws, every read
+    // finds nothing — the override must survive in-process anyway.
+    const blocker = join(directory, 'blocker');
+    writeFileSync(blocker, '', 'utf8');
+    const blocked = () => ({ DSH_PROFILE_DIR: blocker });
+    const written = writeSessionOverride('sess-mem', { mode: 'auto' }, blocked());
+    assert.equal(written.ok, true, 'the override still applies to this process');
+    assert.equal(written.persisted, false);
+    assert.deepEqual(readSessionOverride('sess-mem', blocked()), { mode: 'auto' });
+    assert.equal(clearSessionOverride('sess-mem', blocked()), true);
+    assert.equal(readSessionOverride('sess-mem', blocked()), undefined);
+  });
+
+  it('never hands one directory overrides to another', () => {
+    const blockerA = join(directory, 'blocker-a');
+    const blockerB = join(directory, 'blocker-b');
+    writeFileSync(blockerA, '', 'utf8');
+    writeFileSync(blockerB, '', 'utf8');
+    writeSessionOverride('sess-x', { mode: 'auto' }, { DSH_PROFILE_DIR: blockerA });
+    assert.equal(readSessionOverride('sess-x', { DSH_PROFILE_DIR: blockerB }), undefined);
+  });
+
   it('keeps sessions independent end to end', () => {
     const base = resolveSettings({ mode: 'manual' });
     writeSessionOverride('a', { mode: 'auto' }, env());
@@ -225,6 +256,27 @@ describe('/vcc-config command', () => {
     assert.equal(settingsForSession(base, 'sess-1').mode, 'manual');
   });
 
+  it('says so plainly when the environment names no directory', () => {
+    // ok:false — nothing applied. The old text claimed the override applied.
+    const result = runConfigCommand(invocation('mode:auto'), base, {});
+    assert.equal(result.kind, 'success');
+    assert.match(result.text, /could not be applied/);
+    assert.match(result.text, /cordis\.patch\.yml/);
+    assert.doesNotMatch(result.text, /for this session/);
+    assert.equal(settingsForSession(base, 'sess-1', {}).mode, 'manual', 'nothing changed');
+  });
+
+  it('warns that an unsaved override dies with the process', () => {
+    const blocker = join(directory, 'blocker');
+    writeFileSync(blocker, '', 'utf8');
+    process.env.DSH_PROFILE_DIR = blocker;
+    const result = runConfigCommand(invocation('mode:auto'), base);
+    assert.equal(result.kind, 'success');
+    assert.match(result.text, /could not be saved to disk/);
+    assert.match(result.text, /for this session/);
+    assert.equal(settingsForSession(base, 'sess-1').mode, 'auto', 'still applies in-process');
+  });
+
   it('prints usage for a bad option', () => {
     const result = runConfigCommand(invocation('nope:1'), base);
     assert.equal(result.kind, 'error');
@@ -245,6 +297,35 @@ describe('/vcc-config command', () => {
   });
 });
 
+describe('host paths', () => {
+  // The real host process resolves from process.env; a synthetic env must
+  // never guess at a real home, or tests would write into ~/.dsh.
+  const vars = ['DSH_PROFILE_DIR', 'DSH_HOME', 'DSH_PROFILE'];
+  let saved;
+
+  beforeEach(() => {
+    saved = vars.map((name) => [name, process.env[name]]);
+    for (const name of vars) delete process.env[name];
+  });
+
+  afterEach(() => {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+
+  it('falls back to the DSH default home only for the real process env', () => {
+    assert.equal(profileDirectory(process.env), defaultHomeDirectory());
+    assert.equal(profileDirectory(process.env), join(homedir(), '.dsh'));
+  });
+
+  it('keeps resolving null for a synthetic env', () => {
+    assert.equal(profileDirectory({}), null);
+    assert.equal(profileDirectory({ DSH_HOME: 'C:/h' }), null, 'DSH_HOME alone is not a profile');
+  });
+});
+
 describe('registration', () => {
   const recordingCtx = () => {
     const commands = [];
@@ -252,6 +333,7 @@ describe('registration', () => {
     const ctx = {
       commands: { register: (definition) => { commands.push(definition); return () => {}; } },
       tools: { register: () => () => {} },
+      sessionProjections: { register: () => {} },
       on: (event) => { events.push(event); return () => {}; },
       effect: (factory) => factory(),
       get: () => undefined,
@@ -259,15 +341,15 @@ describe('registration', () => {
     return { ctx, commands, events };
   };
 
-  it('registers the three commands', () => {
+  it('registers the three commands', async () => {
     const { ctx, commands } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     assert.deepEqual(commands.map((definition) => definition.name), ['dsh-vcc', 'vcc-config', 'vcc-recall']);
   });
 
-  it('watches the turn boundary even in manual mode, so a per-session override can enable auto', () => {
+  it('watches the turn boundary even in manual mode, so a per-session override can enable auto', async () => {
     const { ctx, events } = recordingCtx();
-    apply(ctx, { mode: 'manual' });
+    await apply(ctx, { mode: 'manual' });
     assert.deepEqual(events, ['agent/turn-stopping']);
   });
 });

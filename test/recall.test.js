@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { apply } from '../lib/index.js';
-import { runRecall, runParsedRecall, entriesForScope } from '../lib/recall.js';
+import { runRecall, runParsedRecall, entriesForScope, compactionShadowedSeqs } from '../lib/recall.js';
 import { runRecallCommand, RECALL_SOURCE_KIND } from '../lib/recall-command.js';
 import { parseRecallRequest, parseRecallCommandLine } from '../lib/core/recall-request.js';
 import {
@@ -15,7 +15,7 @@ import {
 } from '../lib/core/recall.js';
 
 /** A session with a visible surface and a larger shadowed log. */
-const makeSession = ({ surface = [1, 2], all = [] } = {}) => {
+const makeSession = ({ surface = [1, 2], all = [], shadow = [] } = {}) => {
   const events = new Map();
   const add = (seq, type, data) => events.set(seq, { seq, type, time: seq, data });
   add(1, 'user/message', { id: 'u1', role: 'user', content: [{ type: 'text', text: 'please fix the auth token refresh' }], source: { kind: 'user' } });
@@ -40,6 +40,18 @@ const makeSession = ({ surface = [1, 2], all = [] } = {}) => {
     },
     stream: [],
   });
+  // Summary events carrying Compaction metadata, as real session logs record
+  // it: top-level `surfaceOp` (the range replaced — which may run backwards)
+  // and `sourceEventSeqs` (the seqs the Summary covers).
+  for (const op of shadow) {
+    events.set(op.seq, {
+      seq: op.seq,
+      type: 'session/summary',
+      time: op.seq,
+      surfaceOp: { op: 'replace', startSeq: op.startSeq, endSeq: op.endSeq },
+      sourceEventSeqs: op.sourceEventSeqs ?? [],
+    });
+  }
 
   return {
     surface: { nodes: surface },
@@ -249,6 +261,88 @@ describe('/vcc-recall command', () => {
   });
 });
 
+describe('Compaction-aware recall', () => {
+  it('reads replaced ranges in either direction and covers recorded seqs', () => {
+    const session = makeSession({
+      surface: [],
+      all: [],
+      shadow: [{ seq: 10, startSeq: 8, endSeq: 3, sourceEventSeqs: [9, 11] }],
+    });
+    const shadowed = compactionShadowedSeqs(session);
+    assert.ok(shadowed.has(3) && shadowed.has(8), 'the whole range, forwards or backwards');
+    assert.ok(shadowed.has(9) && shadowed.has(11), 'the seqs the Summary records');
+    assert.ok(!shadowed.has(2) && !shadowed.has(10), 'neither a seq outside the range nor the Summary itself');
+  });
+
+  it('falls back to the whole log when the visible path has no match', () => {
+    const session = makeSession({
+      surface: [1, 2],
+      all: [1, 2, 3, 4, 5, 6],
+      shadow: [{ seq: 6, startSeq: 5, endSeq: 3, sourceEventSeqs: [4] }],
+    });
+    // "test suite" lives only in #4, which the Compaction replaced.
+    const text = runRecall(session, { query: 'test suite' });
+    assert.match(text, /showing entries a Compaction replaced \(scope:'all'\)/);
+    assert.match(text, /#4/);
+    assert.doesNotMatch(text, /edited or retried branches/);
+  });
+
+  it('says there are no matches anywhere instead of inventing a fallback', () => {
+    const session = makeSession({
+      surface: [1, 2],
+      all: [1, 2, 3, 4, 5, 6],
+      shadow: [{ seq: 6, startSeq: 5, endSeq: 3, sourceEventSeqs: [] }],
+    });
+    const text = runRecall(session, { query: 'zzz-nothing' });
+    assert.match(text, /No matches/);
+    assert.doesNotMatch(text, /showing entries/);
+  });
+
+  it('names both reasons when the range hits Compaction-replaced and branched entries', () => {
+    const session = makeSession({
+      surface: [1, 2],
+      all: [1, 2, 4, 5, 6],
+      shadow: [{ seq: 6, startSeq: 5, endSeq: 5, sourceEventSeqs: [] }],
+    });
+    const text = runRecall(session, { range: [4, 5] });
+    assert.match(text, /entries a Compaction replaced and entries from edited or retried branches \(scope:'all'\)/);
+  });
+
+  it('splits the expand note between Compaction-replaced and branched entries', () => {
+    const session = makeSession({
+      surface: [1, 2],
+      all: [1, 2, 4, 5, 6],
+      shadow: [{ seq: 6, startSeq: 5, endSeq: 5, sourceEventSeqs: [] }],
+    });
+    const text = runRecall(session, { expand: [4, 5] });
+    assert.match(text, /#5 was replaced by a Compaction; #4 is not on the current conversation path \(edited or retried branch\)/);
+  });
+
+  it('falls back to the whole log for touched files and says why', () => {
+    const session = makeSession({
+      surface: [1],
+      all: [1, 2, 6],
+      shadow: [{ seq: 6, startSeq: 2, endSeq: 2, sourceEventSeqs: [] }],
+    });
+    const text = runRecall(session, { mode: 'touched' });
+    assert.match(text, /No file operations on the current conversation path; showing entries a Compaction replaced \(scope:'all'\)/);
+    assert.match(text, /\/repo\/src\/auth\.ts/);
+    assert.match(text, /#2 \(read\)/);
+  });
+
+  it('leaves the scoped path alone when scope is already all', () => {
+    const session = makeSession({
+      surface: [1, 2],
+      all: [1, 2, 4, 5],
+      shadow: [{ seq: 6, startSeq: 5, endSeq: 4, sourceEventSeqs: [] }],
+    });
+    // Wide search finds nothing on its own path; scope:'all' means no fallback.
+    const text = runRecall(session, { query: 'zzz-nothing', scope: 'all' });
+    assert.doesNotMatch(text, /showing entries/);
+    assert.match(text, /No matches/);
+  });
+});
+
 describe('plugin registration', () => {
   const recordingCtx = () => {
     const commands = [];
@@ -256,29 +350,30 @@ describe('plugin registration', () => {
     const ctx = {
       commands: { register: (definition) => { commands.push(definition); return () => {}; } },
       tools: { register: (definition) => { tools.push(definition); return () => {}; } },
+      sessionProjections: { register: () => {} },
       effect: (factory) => factory(),
     };
     return { ctx, commands, tools };
   };
 
-  it('registers the commands and the recall tool', () => {
+  it('registers the commands and the recall tool', async () => {
     const { ctx, commands, tools } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     assert.deepEqual(commands.map((definition) => definition.name), ['dsh-vcc', 'vcc-config', 'vcc-recall']);
     assert.equal(tools.length, 1);
     assert.equal(tools[0].name, 'vcc_recall');
   });
 
-  it('describes the recall tool so a model can discover it', () => {
+  it('describes the recall tool so a model can discover it', async () => {
     const { ctx, tools } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     assert.match(tools[0].description, /compaction removed/);
     assert.deepEqual(Object.keys(tools[0].parameters.properties).sort(), ['expand', 'mode', 'page', 'query', 'range', 'scope']);
   });
 
   it('runs the tool through the session and renders text', async () => {
     const { ctx, tools } = recordingCtx();
-    apply(ctx, undefined);
+    await apply(ctx, undefined);
     const session = makeSession({ surface: [1, 2, 3] });
     const value = await tools[0].execute({ query: 'auth' }, { agent: { id: 's', session } });
     const blocks = tools[0].output.render({}, value);

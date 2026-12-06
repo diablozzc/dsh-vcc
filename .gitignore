@@ -1,3 +1,8 @@
 node_modules/
 npm-debug.log*
 package-lock.json
+
+# Research dumps at the .scratch top level (probes, source excerpts, listings).
+# The issue tracker keeps only the <feature-slug>/ directories with markdown.
+.scratch/*
+!.scratch/*/
