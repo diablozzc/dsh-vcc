@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: the Compact panel tab never appeared.** The client bundle only declared `slots` in its cordis `inject` list; an undeclared service resolves to `undefined` through `ctx.get`, so the `sidebarRightTabs` probe missed and the whole panel registration (tab + pane body) was silently skipped. The bundle now declares every service it reaches for (`slots`, `locale`, `sessions`, `remote`, `commandUi`, `sidebarRightTabs`, `sidebarRight`), registers the tab through the wired service inside `ctx.effect`, and a new `test/client-wiring.test.js` loads the bundle against a stubbed module loader and pins the inject list and both registrations.
+
 ## 0.3.0 — M3: visible and released
 
 - **Web UI panel**: a right-sidebar "Compact" tab (zh: 压缩) for the active session — a compaction timeline with trigger (`manual`/`auto`), tokens before → after, kept user turns, and badges for a merged previous Summary, a full-surface fallback, or a tail-budget cut; on-demand Summary viewing (newest or any earlier one); and in-panel Recall search (keywords, `#N`, `range:12-40`) rendering the latest result. Backed by two session projections (`dsh-vcc-timeline`, `dsh-vcc-recall`); the composer menu exposes the same per-session controls. Bilingual (zh/en), theme-aware, with empty states.
